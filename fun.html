@@ -17,7 +17,9 @@
         const TEE_AT = 72;    // >= t-shirts
         const LONG_AT = 45;   // >= long sleeves, below = coats + hats
         const SCARF_BELOW = 32;
-        const WINDY_MPH = 15;
+        const WINDY_MPH = 15;       // minor wind (sustained)
+        const MAJOR_WIND_MPH = 25;  // major wind (sustained, matches WIND_HL_MPH)
+        const MAJOR_GUST_MPH = 35;  // major wind (gusts, matches GUST_HL_MPH)
         const EGG_CHANCE = 0.25; // per hour; the pick is stable within the hour
 
         const asNumber = (v) => (typeof v === 'number' ? v : v == null ? null : parseFloat(String(v)));
@@ -77,6 +79,7 @@
             if (String(p.temperatureUnit || 'F').toUpperCase().startsWith('C')) temp = temp * 9 / 5 + 32;
             const pop = probPct(p.probabilityOfPrecipitation?.value);
             const mph = Math.max(0, ...(String(p.windSpeed || '').match(/\d+/g) || []).map(Number));
+            const gust = +(detail.match(/gusts? (?:as high as|up to|to|around|near) (\d+) mph/) || [])[1] || 0;
 
             const night = opts.night ?? p.isDaytime === false;
             const thunder = /thunder|t-storm|tstorm/.test(short);
@@ -96,14 +99,20 @@
             else if (fog) sky = 'fog';
             else sky = 'partly';
 
-            const windy = mph >= WINDY_MPH || /breezy|windy|gust|blustery/.test(short + ' ' + detail);
+            const windText = short + ' ' + detail;
+            const wind = (mph >= MAJOR_WIND_MPH || gust >= MAJOR_GUST_MPH || /high wind|blustery|gale/.test(windText))
+                ? 'major'
+                : (mph >= WINDY_MPH || gust >= 20 || /breezy|windy|gust/.test(windText))
+                    ? 'minor'
+                    : null;
+            const windy = !!wind;
             const sunVisible = !night && ['clear', 'mostly', 'partly'].includes(sky) && !fog;
             const tier = !isFinite(temp) ? 'tee' : temp >= TANK_AT ? 'tank' : temp >= TEE_AT ? 'tee' : temp >= LONG_AT ? 'long' : 'coat';
 
             return {
                 start: p.startTime ? new Date(p.startTime) : null,
                 end: p.endTime ? new Date(p.endTime) : null,
-                temp, pop, mph, night, sky, fog, windy, thunder, rain, snow, tier,
+                temp, pop, mph, gust, night, sky, fog, wind, windy, thunder, rain, snow, tier,
                 scarf: isFinite(temp) && temp < SCARF_BELOW,
                 sunglasses: sunVisible,
                 sunVisible,
@@ -408,19 +417,49 @@
         const nightStroke = (inner, w = 4.6) => `<g stroke="#000" stroke-width="${w}">${inner}</g><g stroke="#fff">${inner}</g>`;
 
         function windLines(w, season, egg) {
+            const major = w.wind === 'major' || w.wind >= 2;
             const skipRight = egg === 'kite' || !!season.flag;
-            const lines = [
-                'M12 142 Q46 138 86 142 A8 8 0 1 1 78 150',
-                'M20 166 Q48 163 78 166',
-                'M72 114 Q100 110 128 114 A6 6 0 1 0 122 108',
-                ...(skipRight
-                    ? ['M84 128 Q114 125 144 128 A7 7 0 1 0 137 121']
-                    : ['M260 124 Q306 119 354 124 A9 9 0 1 0 345 115', 'M292 152 Q338 148 386 152', 'M274 174 Q306 171 334 174 A6 6 0 1 1 328 180'])
-            ].map(d => `<path d="${d}"/>`).join('');
+            const paths = major
+                ? [
+                    'M6 126 Q44 120 86 126 A7 7 0 1 0 79 119',
+                    'M12 147 Q50 142 94 147 A9 9 0 1 1 85 156',
+                    'M16 168 Q54 164 90 168',
+                    'M68 108 Q102 103 138 108 A7 7 0 1 0 131 101',
+                    ...(skipRight
+                        ? [
+                            'M80 132 Q114 128 148 132 A7 7 0 1 0 141 125',
+                            'M10 186 Q44 182 76 186 A6 6 0 1 1 70 192'
+                        ]
+                        : [
+                            'M264 104 Q308 98 356 104 A8 8 0 1 0 348 96',
+                            'M266 124 Q316 118 368 124 A9 9 0 1 0 359 115',
+                            'M284 146 Q336 141 392 146',
+                            'M266 168 Q310 164 352 168 A7 7 0 1 1 345 175',
+                            'M306 186 Q348 182 388 186 A6 6 0 1 1 382 192'
+                        ])
+                ]
+                : [
+                    'M16 144 Q50 140 88 144 A8 8 0 1 1 80 152',
+                    'M72 116 Q100 112 126 116',
+                    ...(skipRight
+                        ? ['M24 168 Q56 165 86 168']
+                        : ['M264 126 Q308 121 352 126 A8 8 0 1 0 344 118', 'M292 156 Q334 152 376 156'])
+                ];
+            const lines = paths.map(d => `<path d="${d}"/>`).join('');
             const leaf = (x, y, a, k = 1) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${k})"><path d="M0 0 Q7 -6 14 0 Q7 6 0 0 Z M0 0 H15.5" ${W} ${thin(1.4 / k)}/></g>`;
-            const inner = `<g stroke-width="1.6">${lines}</g>`;
-            const leaves = leaf(104, 158, 22, 0.9) + leaf(52, 128, -16, 0.75) + leaf(66, 154, 34, 0.7)
-                + (skipRight ? leaf(96, 104, -24, 0.8) : leaf(366, 126, -18, 0.95) + leaf(316, 144, 28, 0.78) + leaf(376, 166, -32, 0.72));
+            const inner = `<g stroke-width="${major ? 1.75 : 1.55}">${lines}</g>`;
+            const leafList = major
+                ? [
+                    [104, 158, 22, 0.92], [48, 132, -18, 0.78], [62, 156, 34, 0.72], [36, 118, -26, 0.72],
+                    ...(skipRight
+                        ? [[96, 102, -24, 0.82], [116, 144, 28, 0.74]]
+                        : [[366, 126, -18, 0.96], [314, 142, 28, 0.8], [376, 166, -32, 0.76], [286, 110, 20, 0.74]])
+                ]
+                : [
+                    [104, 158, 22, 0.85], [52, 128, -16, 0.72],
+                    ...(skipRight ? [[92, 104, -22, 0.78]] : [[364, 130, -18, 0.9], [320, 148, 26, 0.75]])
+                ];
+            const leaves = leafList.map(p => leaf(...p)).join('');
             return (w.night ? nightStroke(inner, 4.2) : halo(inner, 4.4)) + leaves;
         }
 
@@ -704,13 +743,13 @@
                 ? 'M36 480 L40 382 Q44 334 76 318 Q94 311 103 306 L133 306 Q142 311 160 318 Q192 334 196 382 L200 480 Z'
                 : 'M40 480 L44 394 Q46 354 58 337 Q72 318 103 306 L133 306 Q164 318 178 337 Q190 354 192 394 L196 480 Z';
             s += `<path d="${torsoPath}" ${W}/>`;
-            // Occasional fun clothing print on her tee, tank, or cardigan
-            if (!coat && !season.swim && season.herLook && season.herLook !== 'plain') {
+            // Occasional fun clothing print on her tee, tank, or cardigan (floral skipped on long-sleeve cardigan)
+            if (!coat && !season.swim && season.herLook && season.herLook !== 'plain' && !(w.tier === 'long' && season.herLook === 'floral')) {
                 const bodyClip = w.tier === 'tank'
-                    ? 'M73 480 Q76 430 75 376 Q91 350 91 311 L103 306 Q118 346 133 306 L145 311 Q145 350 161 376 Q160 430 163 480 Z'
+                    ? 'M73 480 Q76 430 75 376 Q91 350 91 311 L103 306 C104 356 132 356 133 306 L145 311 Q145 350 161 376 Q160 430 163 480 Z'
                     : w.tier === 'tee'
-                        ? 'M46 382 Q58 390 75 388 Q79 428 73 480 H163 Q157 428 161 388 Q178 390 190 382 Q188 352 178 337 Q164 318 133 306 L118 348 L103 306 Q72 318 58 337 Q48 352 46 382 Z'
-                        : torsoPath;
+                        ? 'M46 382 Q58 390 75 388 Q79 428 73 480 H163 Q157 428 161 388 Q178 390 190 382 Q188 352 178 337 Q164 318 133 306 L118 358 L103 306 Q72 318 58 337 Q48 352 46 382 Z'
+                        : 'M40 480 L44 394 Q46 354 58 337 Q72 318 101 307 Q96 360 97 480 Z M135 307 Q164 318 178 337 Q190 354 192 394 L196 480 L139 480 Q140 360 135 307 Z';
                 s += `<defs><clipPath id="herTopClip"><path d="${bodyClip}"/></clipPath></defs><g clip-path="url(#herTopClip)">`;
                 if (season.herLook === 'stripes') {
                     let st = '';
@@ -719,15 +758,20 @@
                 } else if (season.herLook === 'stars') {
                     // Subtle starry sparkle motif (a nod to her starry dress!)
                     const sp = (x, y, k) => `<path d="M${x} ${y - k} L${x + k * .28} ${y - k * .28} L${x + k} ${y} L${x + k * .28} ${y + k * .28} L${x} ${y + k} L${x - k * .28} ${y + k * .28} L${x - k} ${y} L${x - k * .28} ${y - k * .28} Z" ${BLK} stroke="none"/>`;
-                    s += [[88, 368, 4.5], [146, 364, 4], [116, 392, 5], [86, 422, 4], [148, 428, 4.8], [114, 456, 4.2], [62, 360, 3.6], [174, 362, 3.6]].map(p => sp(...p)).join('');
-                    s += [[102, 376], [134, 384], [96, 408], [136, 412], [100, 444], [136, 448], [84, 466], [150, 468]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" ${BLK} stroke="none"/>`).join('');
+                    s += [[88, 368, 4.5], [144, 368, 4], [116, 392, 5], [84, 422, 4], [150, 428, 4.8], [114, 456, 4.2], [62, 360, 3.6], [174, 362, 3.6]].map(p => sp(...p)).join('');
+                    s += [[102, 376], [134, 384], [88, 404], [144, 412], [100, 444], [136, 448], [84, 466], [150, 468]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" ${BLK} stroke="none"/>`).join('');
                 } else if (season.herLook === 'dots') {
                     let dt = '';
-                    for (let y = 330; y < 476; y += 22) for (let x = 52 + ((y / 22 | 0) % 2) * 11; x < 188; x += 22) dt += `<circle cx="${x}" cy="${y}" r="2.1" ${BLK} stroke="none"/>`;
+                    for (let y = 338; y < 476; y += 22) for (let x = 52 + ((y / 22 | 0) % 2) * 11; x < 188; x += 22) {
+                        if (w.tier === 'tank' && y < 350 && x > 98 && x < 138) continue;
+                        if (w.tier === 'tee' && Math.hypot(x - 118, y - 358) < 9) continue;
+                        if (w.tier === 'long' && [380, 420, 460].some(by => Math.hypot(x - 91, y - by) < 9)) continue;
+                        dt += `<circle cx="${x}" cy="${y}" r="2.1" ${BLK} stroke="none"/>`;
+                    }
                     s += dt;
                 } else if (season.herLook === 'floral') {
-                    // Delicate botanical sprig on upper left chest
-                    s += `<g transform="translate(142 384)"><path d="M-8 14 Q-2 2 8 -10 M-3 6 Q-10 3 -12 -3 Q-5 -3 -3 6 Z M2 0 Q10 1 13 -5 Q6 -6 2 0 Z" ${W} ${thin(1.2)}/><circle cx="9" cy="-12" r="3" ${W} ${thin(1.2)}/><circle cx="9" cy="-12" r="1" ${BLK} stroke="none"/></g>`;
+                    // Delicate botanical sprig on upper left chest (clear of tank armhole & V-neck)
+                    s += `<g transform="translate(135 388)"><path d="M-8 14 Q-2 2 8 -10 M-3 6 Q-10 3 -12 -3 Q-5 -3 -3 6 Z M2 0 Q10 1 13 -5 Q6 -6 2 0 Z" ${W} ${thin(1.2)}/><circle cx="9" cy="-12" r="3" ${W} ${thin(1.2)}/><circle cx="9" cy="-12" r="1" ${BLK} stroke="none"/></g>`;
                 }
                 s += `</g><path d="${torsoPath}" fill="none"/>`;
             }
@@ -737,10 +781,12 @@
                 s += `<path d="M107 280 Q107 298 103 307 H133 Q129 298 129 280 Z" ${W} stroke="none"/>`;
                 s += `<path d="M107 280 Q107 298 103 306 M129 280 Q129 298 133 306"/>`;
                 s += `<path d="M94 321 Q104 316 113 321 M123 321 Q132 316 142 321" ${thin(1.2)}/>`;
+            } else if (coat) {
+                s += `<path d="M107 280 Q107 298 103 306 H133 Q129 298 129 280 Z" ${W}/>`;
             } else {
                 const neckline = w.tier === 'tank'
-                    ? 'Q118 346 133 306'
-                    : 'L118 348 L133 306';
+                    ? 'C104 356 132 356 133 306'
+                    : 'L118 358 L133 306';
                 s += `<path d="M107 280 Q107 298 103 306 ${neckline} Q129 298 129 280 Z" ${W}/>`;
             }
 
@@ -759,16 +805,16 @@
                 // Sleeveless tank: straps start flush on the shoulder curve at (91,311) & (145,311) and scoop to the armpits
                 s += `<path d="M91 311 Q91 350 75 376 M145 311 Q145 350 161 376" ${thin(2.1)}/>`;
                 s += `<path d="M94 310 Q94 352 77 378 M142 310 Q142 352 159 378" ${thin(0.9)}/>`;
-                s += `<path d="M101 309 Q118 350 135 309" ${thin(0.9)}/>`;
+                s += `<path d="M101 309 C102 360 134 360 135 309" ${thin(0.9)}/>`;
             } else if (w.tier === 'tee') {
                 // Soft short-sleeve V-neck tee
                 s += `<path d="M46 382 Q58 390 75 388 M190 382 Q178 390 161 388" ${thin(2)}/>`;
                 s += `<path d="M47 377 Q59 385 75 383 M189 377 Q177 385 161 383" ${thin(0.9)}/>`;
-                s += `<path d="M100 308 L118 353 L136 308" ${thin(0.9)}/>`;
+                s += `<path d="M100 308 L118 363 L136 308" ${thin(0.9)}/>`;
             } else if (w.tier === 'long') {
                 // Cardigan over the V-neck (edges anchored cleanly at the shoulder/neck join)
                 s += `<path d="M101 307 Q96 360 97 480 M135 307 Q140 360 139 480" ${thin(2)}/>`;
-                s += [380, 420, 460].map(y => `<circle cx="${y === 460 ? 98 : 99}" cy="${y}" r="2.5" ${BLK}/>`).join('');
+                s += [380, 420, 460].map(y => `<circle cx="91" cy="${y}" r="2.8" ${W} stroke-width="1.6"/>`).join('');
             }
             if (coat) {
                 // Puffer coat: stand collar, zipper, quilting
@@ -776,11 +822,11 @@
                 s += `<path d="M118 326 V480" stroke-width="2"/><path d="M118 330 V480" ${thin(1)} stroke-dasharray="1 3" transform="translate(3 0)"/>`;
                 s += `<path d="M43 372 Q80 380 114 378 M122 378 Q156 380 193 372 M40 422 Q80 430 114 428 M122 428 Q156 430 196 422 M38 466 Q80 474 114 472 M122 472 Q156 474 198 466" ${thin(1.6)}/>`;
             } else if (!season.swim) {
-                // Ring pendant necklace (chain anchored at the neck sides, pendant resting cleanly inside the V-neck/scoop)
-                s += `<path d="M106 300 Q109 317 117 328 M130 300 Q127 317 119 328" ${thin(0.9)}/>`;
+                // Ring pendant necklace (chain anchored at the neck sides, pendant floating cleanly above the V-neck/scoop)
+                s += `<path d="M106 299 Q109 314 117 323.5 M130 299 Q127 314 119 323.5" ${thin(0.9)}/>`;
                 s += season.valentine
-                    ? `<path d="M118 339 C112 335 111 330 114.5 328 C116.5 327 118 328.5 118 330 C118 328.5 119.5 327 121.5 328 C125 330 124 335 118 339 Z" ${BLK} stroke-width="1"/>`
-                    : `<circle cx="118" cy="333" r="4.8" ${thin(1.8)}/>`;
+                    ? `<path d="M118 334 C112 330 111 325 114.5 323 C116.5 322 118 323.5 118 325 C118 323.5 119.5 322 121.5 323 C125 325 124 330 118 334 Z" ${BLK} stroke-width="1"/>`
+                    : `<circle cx="118" cy="328" r="4.5" ${thin(1.8)}/>`;
             }
             if (w.scarf) {
                 s += `<path d="M97 301 Q118 313 139 301 L141 318 Q118 330 95 318 Z" ${W}/>`;
@@ -870,8 +916,10 @@
             let s = '';
             const cx = 282;
 
-            // Torso
-            const torso = 'M194 480 L200 374 Q206 328 246 318 Q266 312 272 304 L292 304 Q298 312 318 318 Q358 328 364 374 L370 480 Z';
+            // Torso (when holding the umbrella, his right arm bends at the elbow instead of hanging straight down)
+            const torso = w.umbrella
+                ? 'M232 480 L232 436 L202 424 L200 374 Q206 328 246 318 Q266 312 272 304 L292 304 Q298 312 318 318 Q358 328 364 374 L370 480 Z'
+                : 'M194 480 L200 374 Q206 328 246 318 Q266 312 272 304 L292 304 Q298 312 318 318 Q358 328 364 374 L370 480 Z';
             s += `<defs><pattern id="plaid" width="18" height="18" patternUnits="userSpaceOnUse">`
                 + `<rect width="18" height="18" fill="#fff" stroke="none"/>`
                 + `<path d="M0 4 H18 M0 7 H18 M4 0 V18 M7 0 V18" stroke-width="1.3"/>`
@@ -896,19 +944,17 @@
             } else if (w.tier === 'long') {
                 s += `<path d="M282 350 V480" ${thin(2)}/>` + [384, 418, 452].map(y => `<circle cx="287" cy="${y}" r="2.6" ${W} stroke-width="1.5"/>`).join('');
             } else if (w.tier === 'coat') {
-                // Canvas work jacket with corduroy collar
-                s += `<path d="M282 350 V480 M290 350 V480" ${thin(2)}/>`;
-                s += `<path d="M216 446 H252 V460 M312 446 H348 V460" ${thin(2)}/>`;
-                s += [372, 404, 436].map(y => `<path d="M206 ${y} q4 3 8 0 M350 ${y} q4 3 8 0" ${thin(1)}/>`).join('');
+                // Winter coat: clean zip storm-flap front, slanted hand-warmer welt pockets inside front panels, sleeve creases
+                s += `<path d="M282 326 V480 M290 326 V480" ${thin(2)}/>`;
+                s += `<path d="M258 416 L243 449 L248 451 L263 418 Z M312 416 L327 449 L322 451 L307 418 Z" ${W} ${thin(1.7)}/>`;
+                s += [372, 404, 436].map(y => `${w.umbrella && y > 372 ? '' : `M206 ${y} q4 3 8 0 `}M350 ${y} q4 3 8 0`).map(d => `<path d="${d}" ${thin(1)}/>`).join('');
             }
             if (!season.swim && (w.tier === 'tee' || w.tier === 'tank') && season.shirt && season.shirt !== 'plain') {
                 s += shirtArt(season.shirt);
             }
-            // Collar points beside the beard
-            if (w.tier === 'long' || w.tier === 'coat') {
-                const big = w.tier === 'coat';
-                s += `<path d="M262 310 L${big ? 242 : 250} ${big ? 350 : 338} L${big ? 268 : 270} ${big ? 334 : 326} Z M302 310 L${big ? 322 : 314} ${big ? 350 : 338} L${big ? 296 : 294} ${big ? 334 : 326} Z" ${W} stroke-width="2"/>`;
-                if (big) s += `<path d="M252 322 l-4 10 M258 324 l-5 12 M312 322 l4 10 M306 324 l5 12" ${thin(1)}/>`;
+            // Collar points beside the beard (plaid button-down shirt only)
+            if (w.tier === 'long') {
+                s += `<path d="M262 310 L250 338 L270 326 Z M302 310 L314 338 L294 326 Z" ${W} stroke-width="2"/>`;
             }
             if (w.scarf) {
                 s += `<path d="M250 314 Q282 330 314 314 L318 330 Q282 346 246 330 Z" ${W}/>`;
@@ -1001,21 +1047,42 @@
 
         function forearm(w, hx, hy) {
             const sleeve = w.tier === 'long' ? 'fill="url(#plaid)"' : W;
-            let s = `<path d="M${hx - 12} ${hy + 8} L${hx + 6} 480 L${hx + 46} 480 L${hx + 13} ${hy + 6} Z" ${sleeve}/>`;
-            s += `<path d="M${hx - 12} ${hy + 8} L${hx + 6} 480 L${hx + 46} 480 L${hx + 13} ${hy + 6} Z" fill="none"/>`;
+            // Bent right forearm rising smoothly from his elbow (aligned with right side x~202..233) up to wrist at (hx, hy)
+            const fillShape = `M${hx - 6} ${hy + 12} Q${hx - 2} ${hy + 37} ${hx + 8} ${hy + 52} Q${hx + 18} ${hy + 61} ${hx + 28} ${hy + 54} Q${hx + 34} ${hy + 47} ${hx + 33} ${hy + 32} L${hx + 30} ${hy + 26} Q${hx + 21} ${hy + 16} ${hx + 10} ${hy + 9} Z`;
+            let s = `<path d="${fillShape}" ${sleeve} stroke="none"/>`;
+            // Outer forearm contour curving around the rounded elbow smoothly into his right torso side line
+            s += `<path d="M${hx - 6} ${hy + 12} Q${hx - 2} ${hy + 37} ${hx + 8} ${hy + 52} Q${hx + 18} ${hy + 61} ${hx + 28} ${hy + 54} Q${hx + 34} ${hy + 47} ${hx + 33} ${hy + 33}" stroke-width="2.4"/>`;
+            // Inner forearm line flowing down into a crisp elbow crook crease
+            s += `<path d="M${hx + 10} ${hy + 9} Q${hx + 21} ${hy + 18} ${hx + 29} ${hy + 30}" stroke-width="2.2"/>`;
+            s += `<path d="M${hx + 29} ${hy + 30} Q${hx + 21} ${hy + 34} ${hx + 16} ${hy + 41}" ${thin(1.5)}/>`;
             if (w.tier === 'long' || w.tier === 'coat') {
-                s += `<path d="M${hx - 10} ${hy + 22} L${hx + 19} ${hy + 18}" stroke-width="2"/>`;
+                // Wrist cuff across the sleeve
+                s += `<path d="M${hx - 5} ${hy + 18} Q${hx + 4} ${hy + 16} ${hx + 13} ${hy + 12}" stroke-width="2"/>`;
             }
-            // Fist
-            s += `<rect x="${hx - 14}" y="${hy - 15}" width="28" height="28" rx="9" ${W}/>`;
-            s += `<path d="M${hx - 14} ${hy - 5} H${hx + 4} M${hx - 14} ${hy + 3} H${hx + 4} M${hx - 12} ${hy - 13} Q${hx} ${hy - 18} ${hx + 10} ${hy - 9}" ${thin(1.5)}/>`;
+            // Right hand gripping the vertical umbrella shaft:
+            // Base palm & back-of-hand silhouette (knuckles on viewer-left, thumb-heel on viewer-right)
+            s += `<path d="M${hx - 10} ${hy - 12} Q${hx - 13} ${hy} ${hx - 9} ${hy + 11} Q${hx - 1} ${hy + 15} ${hx + 9} ${hy + 11} Q${hx + 13} ${hy + 4} ${hx + 12} ${hy - 7} Q${hx + 10} ${hy - 14} ${hx} ${hy - 14} Q${hx - 8} ${hy - 14} ${hx - 10} ${hy - 12} Z" ${W} stroke-width="2"/>`;
+            // Four sculpted curled fingers wrapping viewer-left -> viewer-right across the shaft
+            const fingers = [
+                [hy - 12, hy - 6.2, 9.5],
+                [hy - 6.2, hy - 0.2, 10.5],
+                [hy - 0.2, hy + 5.6, 9.8],
+                [hy + 5.6, hy + 11, 8.2]
+            ];
+            for (const [y1, y2, rx] of fingers) {
+                const ym = (y1 + y2) / 2;
+                s += `<path d="M${hx - 9.5} ${y1} Q${hx - 2} ${y1 - 0.7} ${hx + rx - 2.5} ${y1} Q${hx + rx + 1.5} ${ym} ${hx + rx - 2.5} ${y2} Q${hx - 2} ${y2 + 0.5} ${hx - 9.5} ${y2}" ${W} ${thin(1.5)}/>`;
+            }
+            // Subtle outer knuckle contour connecting the left side of the curled fingers
+            s += `<path d="M${hx - 10} ${hy - 12} Q${hx - 13} ${hy} ${hx - 9.5} ${hy + 11}" stroke-width="2"/>`;
+            // Thumb emerging cleanly from the inner (viewer-right) palm and wrapping over the top-front of the index finger
+            s += `<path d="M${hx + 9} ${hy + 7} Q${hx + 14} ${hy - 1} ${hx + 12} ${hy - 11} Q${hx + 10} ${hy - 17} ${hx + 2} ${hy - 17} Q${hx - 5} ${hy - 16} ${hx - 6} ${hy - 12} Q${hx - 5} ${hy - 9.5} ${hx + 1} ${hy - 10} Q${hx + 6} ${hy - 10.5} ${hx + 7.5} ${hy - 5.5}" ${W} stroke-width="1.8"/>`;
             return s;
         }
 
         function umbrellaHand(w) {
-            const hx = 200, hy = 412;
-            let s = `<path d="M200 104 V${hy}" stroke-width="3"/>`;
-            s += `<path d="M200 ${hy + 10} V${hy + 30} Q200 ${hy + 42} 190 ${hy + 42} Q180 ${hy + 42} 180 ${hy + 32}" stroke-width="3.5"/>`;
+            const hx = 200, hy = 396;
+            let s = `<path d="M200 104 V${hy + 29} Q200 ${hy + 41} 189 ${hy + 41} Q179 ${hy + 41} 179 ${hy + 31}" stroke-width="3.2"/>`;
             s += forearm(w, hx, hy);
             return s;
         }
@@ -1042,7 +1109,8 @@
             const r1 = roll(), r2 = roll(), r3 = roll(), r4 = roll(), r5 = roll();
             season.swim = look.swim ?? (w.tier === 'tank' && w.sunVisible && !w.rain && !w.thunder && r1 < SWIM_CHANCE);
             season.shirt = look.shirt ?? (r2 < SHIRT_CHANCE ? SHIRTS[Math.floor(r3 * SHIRTS.length)] : 'plain');
-            season.herLook = look.her ?? (r4 < HER_CHANCE ? HER_LOOKS[Math.floor(r5 * HER_LOOKS.length)] : 'plain');
+            const herPool = w.tier === 'long' ? HER_LOOKS.filter(k => k !== 'floral') : HER_LOOKS;
+            season.herLook = look.her ?? (r4 < HER_CHANCE ? herPool[Math.floor(r5 * herPool.length)] : 'plain');
             // Stable hourly facing direction (+1 left, -1 right) for animals
             const dir = look.dir ?? (rng(hash(`dir-${lp.year}-${lp.month}-${lp.day}-${lp.hour}`))() < 0.5 ? 1 : -1);
             // Lift the umbrella to clear tall hats
@@ -1071,7 +1139,7 @@
             if (season.halloween) s += [[140, 34, 1.3], [176, 66, 1], [300, 36, 1.2], [338, 76, 0.9], [252, 24, 0.8]].map(([x, y, k]) => ex('bat', x, y, k, w.night)).join('');
             if (egg === 'blackhawks') s += ex('eggArt', egg, w, dir);
             if (w.thunder && w.rain) s += bolt(w.night);
-            if (w.windy) s += windLines(w, season, egg);
+            if (w.wind || w.windy) s += windLines(w, season, egg);
 
             // Farm
             s += farm(w, r, season, egg);
