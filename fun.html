@@ -737,19 +737,21 @@
             const hairOutline = fuzz(hairPts, 0.85, r);
             s += `<path d="${hairOutline}" ${W} ${thin(1.8)}/>`;
 
-            // Torso (slimmer sloping feminine shoulders, graceful arms, gentle waist taper; meets neck at (103,306) & (133,306))
+            // Torso (slimmer sloping feminine shoulders, graceful arms with subtle waist gap, soft bust/waist contour; meets neck at (103,306) & (133,306))
             const coat = w.tier === 'coat';
             const torsoPath = coat
                 ? 'M36 480 L40 382 Q44 334 76 318 Q94 311 103 306 L133 306 Q142 311 160 318 Q192 334 196 382 L200 480 Z'
-                : 'M40 480 L44 394 Q46 354 58 337 Q72 318 103 306 L133 306 Q164 318 178 337 Q190 354 192 394 L196 480 Z';
+                : season.swim
+                    ? 'M40 480 L44 394 Q46 354 58 337 Q72 318 103 306 L133 306 Q164 318 178 337 Q190 354 192 394 L196 480 L171 480 Q168 440 162 396 Q160 400 160 402 Q153 430 155 452 Q158 468 162 480 L74 480 Q78 468 81 452 Q83 430 76 402 Q76 400 74 396 Q68 440 65 480 Z'
+                    : 'M40 480 L44 394 Q46 354 58 337 Q72 318 103 306 L133 306 Q164 318 178 337 Q190 354 192 394 L196 480 L171 480 Q168 440 164 404 Q162 410 159 415 Q155 435 157 452 Q159 468 162 480 L74 480 Q77 468 79 452 Q81 435 77 415 Q74 410 72 404 Q68 440 65 480 Z';
             s += `<path d="${torsoPath}" ${W}/>`;
             // Occasional fun clothing print on her tee, tank, or cardigan (floral skipped on long-sleeve cardigan)
             if (!coat && !season.swim && season.herLook && season.herLook !== 'plain' && !(w.tier === 'long' && season.herLook === 'floral')) {
                 const bodyClip = w.tier === 'tank'
-                    ? 'M73 480 Q76 430 75 376 Q91 350 91 311 L103 306 C104 356 132 356 133 306 L145 311 Q145 350 161 376 Q160 430 163 480 Z'
+                    ? 'M74 480 Q77 468 79 452 Q81 435 77 415 C70 403 70 386 75 374 Q91 350 91 311 L103 306 C104 356 132 356 133 306 L145 311 Q145 350 161 374 C166 386 166 403 159 415 Q155 435 157 452 Q159 468 162 480 Z'
                     : w.tier === 'tee'
-                        ? 'M46 382 Q58 390 75 388 Q79 428 73 480 H163 Q157 428 161 388 Q178 390 190 382 Q188 352 178 337 Q164 318 133 306 L118 358 L103 306 Q72 318 58 337 Q48 352 46 382 Z'
-                        : 'M40 480 L44 394 Q46 354 58 337 Q72 318 101 307 Q96 360 97 480 Z M135 307 Q164 318 178 337 Q190 354 192 394 L196 480 L139 480 Q140 360 135 307 Z';
+                        ? 'M46 378 Q58 384 72 382 C70 392 71 405 77 415 Q81 435 79 452 Q77 468 74 480 H162 Q159 468 157 452 Q155 435 159 415 C165 405 166 392 164 382 Q178 384 190 378 Q188 352 178 337 Q164 318 133 306 L118 358 L103 306 Q72 318 58 337 Q48 352 46 378 Z'
+                        : 'M40 480 L44 394 Q46 354 58 337 Q72 318 101 307 Q98 346 95 386 Q94 404 98 418 Q101 436 99 454 Q98 468 96 480 L74 480 Q77 468 79 452 Q81 435 77 415 Q74 410 72 404 Q68 440 65 480 Z M135 307 Q164 318 178 337 Q190 354 192 394 L196 480 L171 480 Q168 440 164 404 Q162 410 159 415 Q155 435 157 452 Q159 468 162 480 L140 480 Q138 468 137 454 Q135 436 138 418 Q142 404 141 386 Q138 346 135 307 Z';
                 s += `<defs><clipPath id="herTopClip"><path d="${bodyClip}"/></clipPath></defs><g clip-path="url(#herTopClip)">`;
                 if (season.herLook === 'stripes') {
                     let st = '';
@@ -765,7 +767,7 @@
                     for (let y = 338; y < 476; y += 22) for (let x = 52 + ((y / 22 | 0) % 2) * 11; x < 188; x += 22) {
                         if (w.tier === 'tank' && y < 350 && x > 98 && x < 138) continue;
                         if (w.tier === 'tee' && Math.hypot(x - 118, y - 358) < 9) continue;
-                        if (w.tier === 'long' && [380, 420, 460].some(by => Math.hypot(x - 91, y - by) < 9)) continue;
+                        if (w.tier === 'long' && [[89, 384], [92, 422], [92, 460]].some(([bx, by]) => Math.hypot(x - bx, y - by) < 9)) continue;
                         dt += `<circle cx="${x}" cy="${y}" r="2.1" ${BLK} stroke="none"/>`;
                     }
                     s += dt;
@@ -790,10 +792,12 @@
                 s += `<path d="M107 280 Q107 298 103 306 ${neckline} Q129 298 129 280 Z" ${W}/>`;
             }
 
-            // Inner arm lines with a subtle feminine waist contour
+            // Inner arm lines (upper armpit-to-bust crease; lower waist & inner arm edges come from torsoPath gap)
             s += coat
                 ? `<path d="M74 368 Q71 424 70 480 M162 368 Q165 424 166 480" ${thin(1.6)}/>`
-                : `<path d="M75 370 Q79 412 76 452 Q74 468 73 480 M161 370 Q157 412 160 452 Q162 468 163 480" ${thin(1.5)}/>`;
+                : season.swim
+                    ? `<path d="M75 372 Q73 386 74.5 397 M161 372 Q163 386 161.5 397" ${thin(2.1)}/>`
+                    : `<path d="M75 374 C70 385 70 397 72.5 405 M161 374 C166 385 166 397 163.5 405" ${thin(2.1)}/>`;
 
             if (season.swim) {
                 // Polka-dot halter bikini top (fitted to slimmer torso)
@@ -803,18 +807,19 @@
                 s += `<path d="M116 450 q2 3 4 0" ${thin(1.3)}/>`;
             } else if (w.tier === 'tank') {
                 // Sleeveless tank: straps start flush on the shoulder curve at (91,311) & (145,311) and scoop to the armpits
-                s += `<path d="M91 311 Q91 350 75 376 M145 311 Q145 350 161 376" ${thin(2.1)}/>`;
-                s += `<path d="M94 310 Q94 352 77 378 M142 310 Q142 352 159 378" ${thin(0.9)}/>`;
+                s += `<path d="M91 311 Q91 350 75 374 M145 311 Q145 350 161 374" ${thin(2.1)}/>`;
+                s += `<path d="M94 310 Q94 352 77 376 M142 310 Q142 352 159 376" ${thin(0.9)}/>`;
                 s += `<path d="M101 309 C102 360 134 360 135 309" ${thin(0.9)}/>`;
+                s += `<path d="M77 414 Q86 419 95 416 M159 414 Q150 419 141 416" ${thin(1.15)}/>`;
             } else if (w.tier === 'tee') {
                 // Soft short-sleeve V-neck tee
-                s += `<path d="M46 382 Q58 390 75 388 M190 382 Q178 390 161 388" ${thin(2)}/>`;
-                s += `<path d="M47 377 Q59 385 75 383 M189 377 Q177 385 161 383" ${thin(0.9)}/>`;
+                s += `<path d="M46 378 Q58 384 72 382 M190 378 Q178 384 164 382" ${thin(2)}/>`;
+                s += `<path d="M47 373 Q59 379 73 377 M189 373 Q177 379 163 377" ${thin(0.9)}/>`;
                 s += `<path d="M100 308 L118 363 L136 308" ${thin(0.9)}/>`;
             } else if (w.tier === 'long') {
-                // Cardigan over the V-neck (edges anchored cleanly at the shoulder/neck join)
-                s += `<path d="M101 307 Q96 360 97 480 M135 307 Q140 360 139 480" ${thin(2)}/>`;
-                s += [380, 420, 460].map(y => `<circle cx="91" cy="${y}" r="2.8" ${W} stroke-width="1.6"/>`).join('');
+                // Cardigan over the V-neck (subtle bust-to-waist drape following torso contour)
+                s += `<path d="M101 307 Q98 346 95 386 Q94 404 98 418 Q101 436 99 454 Q98 468 96 480 M135 307 Q138 346 141 386 Q142 404 138 418 Q135 436 137 454 Q138 468 140 480" ${thin(2)}/>`;
+                s += [[89, 384], [92, 422], [92, 460]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.8" ${W} stroke-width="1.6"/>`).join('');
             }
             if (coat) {
                 // Puffer coat: stand collar, zipper, quilting
