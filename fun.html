@@ -116,7 +116,8 @@
                 scarf: isFinite(temp) && temp < SCARF_BELOW,
                 sunglasses: sunVisible,
                 sunVisible,
-                umbrella: rain
+                umbrella: rain,
+                alert: !!opts.alert
             };
         }
 
@@ -863,22 +864,47 @@
                 s += `<path d="${fuzz(spline([[118, 178], [127, 182], [130, 190], [126, 198], [118, 200], [110, 198], [106, 190], [109, 182]], true, 3), 1.5, r)}" ${W}/>`;
             }
 
-            // Features: clean arched brows, warm smiling eyes, rimmed glasses, soft nose, natural open smile
-            s += `<path d="M96 241 Q104 235 112 238 M124 238 Q132 235 140 241" stroke-width="2.2"/>`;
+            // Features: brows, eyes/glasses, nose, mouth — expression follows weather ('happy' | 'neutral' | 'concerned' | 'sad')
+            const expr = season.herExpr || 'happy';
+            const brows = {
+                happy: 'M96 241 Q104 235 112 238 M124 238 Q132 235 140 241',
+                neutral: 'M96 240.5 Q104 237.5 112 239 M124 239 Q132 237.5 140 240.5',
+                concerned: 'M96 241.5 Q105 239.5 112.5 235.5 M123.5 235.5 Q131 239.5 140 241.5',
+                sad: 'M95.5 243 Q104 239.5 112 237.5 M124 237.5 Q132 239.5 140.5 243'
+            };
+            s += `<path d="${brows[expr]}" stroke-width="2.2"/>`;
             if (w.sunglasses) {
                 s += `<path d="M94 248 Q104 245 114 248 Q114 261 104 262 Q94 261 94 248 Z M122 248 Q132 245 142 248 Q142 261 132 262 Q122 261 122 248 Z" ${BLK} stroke-width="1.5"/>`;
                 s += `<path d="M98 251 l4 -3 M126 251 l4 -3" stroke="#fff" ${thin(1.3)}/>`;
                 s += `<path d="M114 250 Q118 247 122 250 M94 249 L87 248 M142 249 L149 248" ${thin(1.5)}/>`;
             } else {
-                s += `<circle cx="104" cy="252" r="2.3" ${BLK} stroke="none"/><circle cx="132" cy="252" r="2.3" ${BLK} stroke="none"/>`;
-                s += `<path d="M98 250 Q104 246 110 250 M126 250 Q132 246 138 250" ${thin(1.2)}/>`;
+                const ey = expr === 'sad' ? 253 : 252;
+                const lids = {
+                    happy: 'M98 250 Q104 246 110 250 M126 250 Q132 246 138 250',
+                    neutral: 'M98 250.5 Q104 248 110 250.5 M126 250.5 Q132 248 138 250.5',
+                    concerned: 'M98 250.5 Q104 245.5 110 250.5 M126 250.5 Q132 245.5 138 250.5',
+                    sad: 'M98 251.5 Q104 249 110 249.5 M126 249.5 Q132 249 138 251.5'
+                };
+                s += `<circle cx="104" cy="${ey}" r="2.3" ${BLK} stroke="none"/><circle cx="132" cy="${ey}" r="2.3" ${BLK} stroke="none"/>`;
+                s += `<path d="${lids[expr]}" ${thin(1.2)}/>`;
                 s += `<rect x="94" y="245" width="20" height="14" rx="5.5" ${thin(1.1)}/><rect x="122" y="245" width="20" height="14" rx="5.5" ${thin(1.1)}/>`;
                 s += `<path d="M114 250 Q118 247.5 122 250 M94 249 L87 248 M142 249 L149 248" ${thin(1.1)}/>`;
             }
             s += `<path d="M118 256 Q116.5 264 114.5 266.5 Q118 269 121.5 266.5" ${thin(1.5)}/>`;
-            s += `<path d="M104 275 Q118 279 132 275 Q128 286 118 286 Q108 286 104 275 Z" ${W} stroke-width="1.9"/>`;
-            s += `<path d="M107 279 Q118 282 129 279" ${thin(0.95)}/>`;
-            s += `<path d="M100 271 Q98 275 101 279 M136 271 Q138 275 135 279" ${thin(1.1)}/>`;
+            if (expr === 'happy') {
+                s += `<path d="M104 275 Q118 279 132 275 Q128 286 118 286 Q108 286 104 275 Z" ${W} stroke-width="1.9"/>`;
+                s += `<path d="M107 279 Q118 282 129 279" ${thin(0.95)}/>`;
+                s += `<path d="M100 271 Q98 275 101 279 M136 271 Q138 275 135 279" ${thin(1.1)}/>`;
+            } else if (expr === 'neutral') {
+                s += `<path d="M107 278.5 Q118 279.8 129 278.5" stroke-width="1.9"/>`;
+                s += `<path d="M113 282.8 Q118 283.8 123 282.8" ${thin(0.95)}/>`;
+            } else if (expr === 'concerned') {
+                s += `<path d="M107 280.5 Q114 277.2 120 278.8 Q125 279.8 129 278" stroke-width="1.9"/>`;
+                s += `<path d="M114 282.8 Q118 283.8 122 282.8" ${thin(0.95)}/>`;
+            } else {
+                s += `<path d="M106 282.5 Q118 275.5 130 282.5" stroke-width="1.9"/>`;
+                s += `<path d="M114 283.5 Q118 285 122 283.5" ${thin(0.95)}/>`;
+            }
             if (!w.night && w.temp >= 100 && !w.rain && (!hat || hat === 'party')) {
                 // Subtle sweat drop on 100°F+ days, on the open (viewer-left) side of her forehead away from the hair sweep
                 s += `<path d="M104 223 C104 223 101.2 228 101.2 230 a2.8 2.8 0 0 0 5.6 0 C106.8 228 104 223 104 223 Z" ${W} ${thin(1.3)}/>`;
@@ -1002,16 +1028,29 @@
                 s += `<g transform="translate(286 182)"><path d="M-10 0 Q-10 -12 2 -12 Q8 -12 10 -6 L16 -4 L10 -2 Q8 6 -2 6 L-16 4 Z" ${W} stroke-width="2"/><circle cx="5" cy="-7" r="1.4" ${BLK}/><path d="M-4 -4 Q0 2 6 0 M-2 6 V10 M3 6 V10" ${thin(1.4)}/></g>`;
             }
 
-            // Friendly brows, sleek thin semi-rimless glasses, warm eyes, softer rounded nose
-            s += `<path d="M258 222 Q267 217 276 221 M288 221 Q297 217 306 222" stroke-width="1.9"/>`;
+            // Brows, sleek thin semi-rimless glasses, eyes, softer rounded nose — expression follows weather
+            const expr = season.himExpr || 'happy';
+            const brows = {
+                happy: 'M258 221.5 Q267 218.5 276 221 M288 221 Q297 218.5 306 221.5',
+                neutral: 'M258 221.5 Q267 219.5 276 221 M288 221 Q297 219.5 306 221.5',
+                concerned: 'M258 223 Q267 221 276 217.5 M288 217.5 Q297 221 306 223',
+                sad: 'M257.5 224.5 Q267 221 276 219 M288 219 Q297 221 306.5 224.5'
+            };
+            s += `<path d="${brows[expr]}" stroke-width="1.9"/>`;
             if (w.sunglasses) {
                 s += `<rect x="256" y="226" width="23" height="14" rx="3" ${BLK} stroke-width="1.8"/><rect x="285" y="226" width="23" height="14" rx="3" ${BLK} stroke-width="1.8"/>`;
                 s += `<path d="M260 231 l5 -3 M289 231 l5 -3" stroke="#fff" ${thin(1.3)}/>`;
                 s += `<path d="M279 230 Q282 227.5 285 230 M256 230 L248 229 M308 230 L316 229" stroke-width="1.6"/>`;
             } else {
-                s += `<circle cx="268" cy="233.5" r="2.3" ${BLK} stroke="none"/><circle cx="296" cy="233.5" r="2.3" ${BLK} stroke="none"/>`;
-                s += `<path d="M262 232 Q268 228.5 274 232 M290 232 Q296 228.5 302 232" ${thin(1.4)}/>`;
-                s += `<path d="M263 237.5 Q268 236 273 237.5 M291 237.5 Q296 236 301 237.5" ${thin(0.75)}/>`;
+                const ey = expr === 'sad' ? 234.5 : 233.5;
+                const lids = {
+                    happy: 'M262 232 Q268 229 274 232 M290 232 Q296 229 302 232',
+                    neutral: 'M262 232 Q268 230 274 232 M290 232 Q296 230 302 232',
+                    concerned: 'M262 232 Q268 228 274 232 M290 232 Q296 228 302 232',
+                    sad: 'M262 233 Q268 230.5 274 231 M290 231 Q296 230.5 302 233'
+                };
+                s += `<circle cx="268" cy="${ey}" r="2.3" ${BLK} stroke="none"/><circle cx="296" cy="${ey}" r="2.3" ${BLK} stroke="none"/>`;
+                s += `<path d="${lids[expr]}" ${thin(1.4)}/>`;
                 // Thin semi-rimless rectangular wire frames
                 s += `<path d="M256 234 V229 Q256 226.5 259 226.5 H276 Q279 226.5 279 229 V234 M285 234 V229 Q285 226.5 288 226.5 H305 Q308 226.5 308 229 V234" ${thin(1.45)}/>`;
                 s += `<path d="M257 238 Q268 240.5 278 238 M286 238 Q296 240.5 307 238" ${thin(0.65)}/>`;
@@ -1036,10 +1075,26 @@
                 }
             }
             s += `<path d="${strands}" ${thin(1.05)}/>`;
-            // Full curving mustache seamlessly framing a warm relaxed smile
-            s += `<path d="${fuzz(spline([[258, 271], [267, 258], [282, 260], [297, 258], [306, 271], [295, 266], [282, 267], [269, 266]], true, 4), 1.0, r)}" ${W} stroke-width="1.6"/>`;
-            s += `<path d="M270 270 Q282 277.5 294 270" stroke-width="2"/>`;
-            s += `<path d="M275 276 Q282 278.5 289 276" ${thin(0.95)}/>`;
+            // Full curving mustache + expression-matched mouth (happy open smile tucked cleanly beneath the mustache)
+            const stacheDrop = expr === 'sad' ? 2.5 : expr === 'concerned' ? 1 : 0;
+            const stache = `<path d="${fuzz(spline([[258, 271 + stacheDrop], [267, 258], [282, 260], [297, 258], [306, 271 + stacheDrop], [295, 266 + stacheDrop * 0.5], [282, 267], [269, 266 + stacheDrop * 0.5]], true, 4), 1.0, r)}" ${W} stroke-width="1.6"/>`;
+            if (expr === 'happy') {
+                s += `<path d="M271 266.8 Q282 268.8 293 266.8 Q290 273.2 282 273.2 Q274 273.2 271 266.8 Z" ${W} stroke-width="1.8"/>`;
+                s += stache;
+                s += `<path d="M277 276 Q282 277.2 287 276" ${thin(0.9)}/>`;
+            } else if (expr === 'neutral') {
+                s += stache;
+                s += `<path d="M271 273 Q282 273.5 293 273" stroke-width="2"/>`;
+                s += `<path d="M276 276.5 Q282 277 288 276.5" ${thin(0.95)}/>`;
+            } else if (expr === 'concerned') {
+                s += stache;
+                s += `<path d="M271 274.5 Q277 271.8 283 273 Q288 273.8 293 272" stroke-width="2"/>`;
+                s += `<path d="M277.5 276.8 Q282 277.8 286.5 276.8" ${thin(0.95)}/>`;
+            } else {
+                s += stache;
+                s += `<path d="M271 276.5 Q282 271 293 276.5" stroke-width="2"/>`;
+                s += `<path d="M277.5 278 Q282 279.5 286.5 278" ${thin(0.95)}/>`;
+            }
 
             if (!w.night && w.temp >= 100 && !w.rain && (!hat || hat === 'party')) {
                 // Sweat drop on 100°F+ days, on his forehead just right of center (clear of the temple hairline)
@@ -1105,7 +1160,15 @@
 
         // ---------- Compose ----------
 
-        // look: optional overrides for previews, e.g. { swim: true, shirt: 'apple' }
+        // Facial expression from the current weather: 'concerned' | 'sad' | 'neutral' | 'happy'
+        function expression(w) {
+            if (w.thunder || w.wind === 'major' || (isFinite(w.temp) && w.temp >= 100) || w.alert) return 'concerned';
+            if (w.rain) return 'sad';
+            if (w.sky === 'cloudy' || w.sky === 'overcast' || w.fog || w.snow) return 'neutral';
+            return 'happy';
+        }
+
+        // look: optional overrides for previews, e.g. { swim: true, shirt: 'apple', expr: 'concerned' }
         function drawScene(w, egg, now, look = {}) {
             const r = rng(42);
             const season = seasonal(now);
@@ -1116,6 +1179,9 @@
             season.shirt = look.shirt ?? (r2 < SHIRT_CHANCE ? SHIRTS[Math.floor(r3 * SHIRTS.length)] : 'plain');
             const herPool = w.tier === 'long' ? HER_LOOKS.filter(k => k !== 'floral') : HER_LOOKS;
             season.herLook = look.her ?? (r4 < HER_CHANCE ? herPool[Math.floor(r5 * herPool.length)] : 'plain');
+            const baseExpr = look.expr ?? expression(w);
+            season.herExpr = look.herExpr ?? baseExpr;
+            season.himExpr = look.himExpr ?? baseExpr;
             // Stable hourly facing direction (+1 left, -1 right) for animals
             const dir = look.dir ?? (rng(hash(`dir-${lp.year}-${lp.month}-${lp.day}-${lp.hour}`))() < 0.5 ? 1 : -1);
             // Lift the umbrella to clear tall hats
@@ -2200,7 +2266,8 @@
                 // Night = before sunrise or after sunset right now (falls back to the period's isDaytime without a location)
                 const sun = sunTimes(asNumber(location?.latitude ?? location?.lat), asNumber(location?.longitude ?? location?.lon ?? location?.lng), now);
                 const night = sun ? now < sun.rise || now >= sun.set : undefined;
-                const w = Object.assign(analyze(period, { night }), pv.w || {});
+                const alert = alertItems(alerts, now).some(a => a.on <= now && (a.score >= 115 || /warning/i.test(a.ev)));
+                const w = Object.assign(analyze(period, { night, alert }), pv.w || {});
                 const egg = 'egg' in pv ? pv.egg : pickEgg(w, now);
                 document.getElementById('scene').innerHTML = drawScene(w, egg, now, pv.look);
                 renderPanel(period, w, getPeriods(forecast), now, current, location, alerts);
