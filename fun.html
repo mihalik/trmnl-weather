@@ -125,6 +125,11 @@
 
         // Each test gets (w, s): the analyzed weather and seasonal(now), so eggs can step aside for holiday art.
         const EGGS = {
+            raccoon: (w, s) => !w.umbrella && !s.halloween,
+            raccoonRoof: (w, s) => !w.umbrella && !w.snow && !s.lights,
+            raccoonBin: w => !w.rain && !w.snow,
+            raccoonUmbrella: w => w.umbrella,
+            fireflies: w => w.night && !w.rain && !w.windy && ['tee', 'tank'].includes(w.tier),
             owl: w => w.night && !w.rain && !w.snow,
             shootingStar: w => w.night && ['clear', 'mostly'].includes(w.sky),
             ufo: w => w.night && !w.rain,
@@ -557,13 +562,8 @@
                 }
             }
 
-            // Tall evergreen poplar + bush (left)
-            s += `<path d="M26 ${HORIZON} V238 M26 252 L18 244" stroke-width="3"/>`;
-            const poplar = spline([[26, 164], [38, 182], [43, 210], [38, 236], [26, 244], [14, 236], [9, 210], [14, 182]], true, 5);
-            s += `<path d="${fuzz(poplar, 1.4, r)}" ${W}/>`;
-            s += w.snow
-                ? `<path d="M13 192 Q20 198 26 192 Q32 198 39 192" ${thin(1.5)}/>`
-                : `<path d="M20 190 q3 -3 6 0 M28 206 q3 -3 6 0 M18 220 q3 -3 6 0 M28 230 q3 -3 6 0" ${thin(1.2)}/>`;
+            const yardOccupied = egg === 'deer' || egg === 'cow' || season.thanksgiving;
+            s += ex('trees', w, season.cal, yardOccupied);
             const bush = spline([[40, 252], [50, 238], [64, 236], [76, 246], [80, 262], [70, 268], [44, 268], [36, 262]], true, 4);
             s += `<path d="${fuzz(bush, 1.3, r)}" ${W}/>`;
             s += w.snow
@@ -571,33 +571,6 @@
                 : spring
                     ? [[48, 249], [60, 244], [70, 254]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.1" ${W} ${thin(1.1)}/>`).join('')
                     : `<path d="M52 250 q3 -3 6 0 M64 256 q3 -3 6 0" ${thin(1.2)}/>`;
-
-            // Tree (right): bare winter branches in winter/snow; tucked back slightly when a right-yard animal stands near it
-            const yardOccupied = egg === 'deer' || egg === 'cow' || season.thanksgiving;
-            const rt = yardOccupied ? 'transform="translate(384 268) scale(.72) translate(-356 -268)"' : '';
-            s += `<g ${rt}>`;
-            if (winter) {
-                // Bare deciduous winter tree with graceful limbs (snow-draped when w.snow, white-haloed at night)
-                const limbs = `<path d="M356 ${HORIZON} V214 M356 242 L338 222 M346 231 L336 232 M338 222 L328 212 M338 222 L341 208 M356 236 L374 218 M366 226 L378 226 M374 218 L385 206 M374 218 L372 204 M356 222 L347 196 M351 208 L342 200 M356 218 L365 194 M361 206 L371 198" stroke-width="2.4"/>`;
-                s += w.night ? nightStroke(limbs, 4.4) : limbs;
-                if (w.snow) {
-                    s += `<path d="M332 216 Q340 212 346 217 M366 216 Q374 211 382 215 M348 197 Q356 192 364 196" stroke="#fff" stroke-width="4.5"/><path d="M332 216 Q340 212 346 217 M366 216 Q374 211 382 215 M348 197 Q356 192 364 196" ${thin(1.6)}/>`;
-                }
-            } else {
-                s += `<path d="M356 ${HORIZON} V226 M356 244 L344 232 M356 238 L368 228" stroke-width="3"/>`;
-                const canopy = spline([[356, 186], [380, 194], [392, 214], [386, 236], [362, 242], [338, 238], [326, 218], [334, 196]], true, 5);
-                s += `<path d="${fuzz(canopy, 1.6, r)}" ${W}/>`;
-                if (spring) {
-                    s += [[342, 204], [358, 196], [374, 206], [346, 224], [366, 226], [382, 220]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.3" ${W} ${thin(1.2)}/>`).join('');
-                } else {
-                    s += `<path d="M346 206 q4 -4 8 0 M366 216 q4 -4 8 0 M342 226 q4 -4 8 0 M362 232 q3 -3 6 0" ${thin(1.2)}/>`;
-                    if (autumn) {
-                        const fl = (x, y, a) => `<path transform="translate(${x} ${y}) rotate(${a})" d="M-4 0 Q0 -3.5 4 0 Q0 3.5 -4 0 Z" ${W} ${thin(1.1)}/>`;
-                        s += fl(326, 246, 28) + fl(344, 254, -22) + fl(374, 248, 35) + fl(18, 252, -30);
-                    }
-                }
-            }
-            s += `</g>`;
 
             s += (egg === 'castle' && extras.castle) ? extras.castle(w) : (egg === 'alamo' && extras.alamo) ? extras.alamo(w) : farmhouse(w, season);
 
@@ -625,7 +598,7 @@
             s += `<rect x="128" y="160" width="144" height="${HORIZON - 160}" ${W}/>`;
             s += `<defs><clipPath id="houseClip"><path d="M130 ${HORIZON} V164 L200 82 L270 164 V${HORIZON} Z"/></clipPath></defs>`;
             let siding = '';
-            for (let x = 136; x < 270; x += 9) siding += `M${x} 80 V${HORIZON} `;
+            for (let x = 140; x <= 260; x += 12) siding += `M${x} 80 V${HORIZON} `;
             s += `<path d="M114 168 L200 78 L286 168" ${W} stroke-width="3"/>`;
             s += `<path d="${siding}" ${thin(1)} clip-path="url(#houseClip)"/>`;
             if (w.snow) {
@@ -633,7 +606,7 @@
             } else {
                 s += `<path d="M110 170 L200 74 L290 170" stroke-width="3.5"/>`;
             }
-            s += `<path d="M128 174 H272" ${thin(1.5)}/>`;
+            s += ex('houseTrim', w);
 
             // Gothic window (the painting's signature)
             const gw = 'M187 154 V128 Q187 112 200 100 Q213 112 213 128 V154 Z';
@@ -649,10 +622,10 @@
 
             // Windows + door on the body (mostly hidden behind us)
             for (const x of [146, 232]) {
-                s += `<rect x="${x}" y="186" width="22" height="30" ${W}/><path d="M${x + 11} 186 V216 M${x} 201 H${x + 22}" ${thin(1.3)}/>`;
+                s += `<rect x="${x}" y="186" width="22" height="30" ${w.night ? W : BLK}/><path d="M${x + 11} 186 V216 M${x} 201 H${x + 22}" ${thin(2)} stroke="${w.night ? '#000' : '#fff'}"/>`;
             }
             s += `<rect x="188" y="222" width="24" height="${HORIZON - 222}" ${W}/><circle cx="207" cy="248" r="1.6" ${BLK}/>`;
-            s += `<path d="M180 ${HORIZON} H220" stroke-width="3"/>`;
+            s += `<path d="M193 228 H207 V240 H193 Z M200 228 V240 M193 234 H207 M194 250 V262 M200 250 V262" ${thin(1.6)}/><rect x="178" y="266" width="44" height="5" ${W}/>`;
 
             if (season.lights) {
                 // Christmas lights draped gently below the eaves with a scalloped wire
@@ -732,8 +705,8 @@
             const cx = 118;
             // Hair (back silhouette: shorter wavy chin-to-jaw bob, fuller on viewer's right where it sweeps)
             const hairPts = spline([
-                [114, 207], [136, 209], [154, 222], [161, 244], [159, 266], [164, 282], [152, 290], [139, 287],
-                [118, 290], [97, 287], [84, 290], [74, 281], [78, 264], [77, 242], [84, 222], [98, 210]
+                [110, 206], [135, 204], [155, 219], [163, 242], [158, 263], [166, 274], [149, 285], [139, 283],
+                [118, 290], [97, 286], [84, 283], [71, 273], [78, 262], [75, 242], [84, 218], [98, 206]
             ], true, 5);
             const hairOutline = fuzz(hairPts, 0.85, r);
             s += `<path d="${hairOutline}" ${W} ${thin(1.8)}/>`;
@@ -845,7 +818,9 @@
             // Hair over the forehead: mask only the upper face arc strictly inside the outer hair silhouette
             s += `<path d="M89 252 Q89 217 118 216 Q147 217 147 252 L146 254 Q134 221 106 215 Q91 227 90 254 Z" fill="#fff" stroke="none"/>`;
             s += `<path d="M90 254 Q91 227 106 215 Q134 221 146 254" ${thin(1.6)}/>`;
-            s += `<path d="M106 215 Q130 216 149 236 M112 211 Q138 214 155 244 M145 232 Q155 256 154 276 Q156 283 161 285 M105 215 Q92 224 85 248 M98 212 Q84 224 81 252 Q80 272 75 282 M88 268 Q85 280 79 286 M148 268 Q151 280 157 286" ${thin(1.1)}/>`;
+            s += `<path d="M106 215 C128 212 136 244 158 247 Q144 241 137 230 Q123 213 106 215 M89 252 Q87 229 106 215 Q91 220 84 245 Z M90 260 Q86 278 76 274 Q88 289 98 281 M147 254 Q152 276 162 273 Q152 286 140 282" ${BLK} stroke="none"/>`;
+            s += `<path d="M111 211 C134 200 142 239 160 239 M123 208 Q144 209 156 233 M106 210 Q81 215 80 249 M83 253 Q84 267 76 272 M154 250 Q152 264 160 270" ${thin(1.4)}/>`;
+            s += `<circle cx="88" cy="266" r="2.4" ${W}/><circle cx="148" cy="266" r="2.4" ${W}/>`;
 
             // Hat
             const hat = hatFor('her', w, season, egg);
@@ -892,12 +867,12 @@
             }
             s += `<path d="M118 256 Q116.5 264 114.5 266.5 Q118 269 121.5 266.5" ${thin(1.5)}/>`;
             if (expr === 'happy') {
-                s += `<path d="M104 275 Q118 279 132 275 Q128 286 118 286 Q108 286 104 275 Z" ${W} stroke-width="1.9"/>`;
-                s += `<path d="M107 279 Q118 282 129 279" ${thin(0.95)}/>`;
+                s += `<path d="M103 273 Q118 277 133 272 Q128 285 118 285 Q108 285 103 273 Z" ${W} ${thin(1.7)}/>`;
+                s += `<path d="M106 278 Q118 282 130 277" ${thin(1.1)}/>`;
                 s += `<path d="M100 271 Q98 275 101 279 M136 271 Q138 275 135 279" ${thin(1.1)}/>`;
             } else if (expr === 'neutral') {
-                s += `<path d="M107 278.5 Q118 279.8 129 278.5" stroke-width="1.9"/>`;
-                s += `<path d="M113 282.8 Q118 283.8 123 282.8" ${thin(0.95)}/>`;
+                s += `<path d="M106 276 Q118 285 130 275" stroke-width="1.9"/>`;
+                s += `<path d="M114 284 Q118 285.5 122 284" ${thin(1.1)}/>`;
             } else if (expr === 'concerned') {
                 s += `<path d="M107 280.5 Q114 277.2 120 278.8 Q125 279.8 129 278" stroke-width="1.9"/>`;
                 s += `<path d="M114 282.8 Q118 283.8 122 282.8" ${thin(0.95)}/>`;
@@ -1065,16 +1040,11 @@
             ], true, 7);
             s += `<path d="${fuzz(beard, 1.25, r)}" ${W} stroke-width="2"/>`;
             // Soft flowing beard strands converging gently toward the chin
-            let strands = '';
-            for (let row = 0; row < 4; row++) {
-                const y = 278 + row * 11;
-                const half = [36, 38, 33, 24][row];
-                for (let x = cx - half + 4 + (row % 2) * 5; x < cx + half - 3; x += 10) {
-                    const lean = (cx - x) * 0.14, jy = y + (r() - .5) * 4;
-                    strands += `M${f(x)} ${f(jy)} q${f(lean / 2 - 1.5)} 4.5 ${f(lean)} 9 `;
-                }
+            for (const side of [-1, 1]) {
+                s += `<g transform="translate(${cx} 0) scale(${side} 1)">`
+                    + `<path d="M34 249 Q33 266 25 270 M38 262 C32 277 38 282 30 294 M31 270 Q26 276 28 285 M21 273 C14 286 25 291 15 308 M10 280 Q5 285 9 296 M26 294 Q25 308 17 314 M5 301 Q2 311 6 321" ${thin(1.25)}/>`
+                    + `<path d="M39 278 Q38 300 24 309 Q35 296 39 278 M13 292 Q18 309 9 321 Q14 306 13 292" ${BLK} stroke="none"/></g>`;
             }
-            s += `<path d="${strands}" ${thin(1.05)}/>`;
             // Full curving mustache + expression-matched mouth (happy open smile tucked cleanly beneath the mustache)
             const stacheDrop = expr === 'sad' ? 2.5 : expr === 'concerned' ? 1 : 0;
             const stache = `<path d="${fuzz(spline([[258, 271 + stacheDrop], [267, 258], [282, 260], [297, 258], [306, 271 + stacheDrop], [295, 266 + stacheDrop * 0.5], [282, 267], [269, 266 + stacheDrop * 0.5]], true, 4), 1.0, r)}" ${W} stroke-width="1.6"/>`;
@@ -1084,8 +1054,8 @@
                 s += `<path d="M277 276 Q282 277.2 287 276" ${thin(0.9)}/>`;
             } else if (expr === 'neutral') {
                 s += stache;
-                s += `<path d="M271 273 Q282 273.5 293 273" stroke-width="2"/>`;
-                s += `<path d="M276 276.5 Q282 277 288 276.5" ${thin(0.95)}/>`;
+                s += `<path d="M270 270 Q282 278.5 294 270" stroke-width="2"/>`;
+                s += `<path d="M278 277 Q282 278.5 286 277" ${thin(1.1)}/>`;
             } else if (expr === 'concerned') {
                 s += stache;
                 s += `<path d="M271 274.5 Q277 271.8 283 273 Q288 273.8 293 272" stroke-width="2"/>`;
@@ -1230,9 +1200,13 @@
             if (w.snow) s += snowflakes(rng(13), w.night);
 
             // Us
+            if (['raccoon', 'raccoonRoof', 'raccoonBin', 'fireflies'].includes(egg)) s += ex('eggArt', egg, w, dir);
             s += her(w, rng(5), season, egg);
             s += `<g transform="translate(0 ${HIM_DY})">${him(w, rng(9), egg, season)}</g>`;
-            if (w.umbrella) s += `<g transform="translate(0 ${canopyDy})">${umbrellaCanopy()}</g>`;
+            if (w.umbrella) {
+                const rider = egg === 'raccoonUmbrella' ? ex('eggArt', egg, w, dir) : '';
+                s += `<g transform="translate(0 ${canopyDy})">${umbrellaCanopy()}${rider}</g>`;
+            }
 
             // Frame
             s += `<rect x="1.5" y="1.5" width="397" height="477" stroke-width="3"/>`;
@@ -1314,9 +1288,96 @@
 
         // ---------- Easter egg drawings ----------
 
+        function trees(w, cal, yardOccupied) {
+            const winter = cal === 'winter' || w.snow;
+            const ink = w.night ? '#fff' : '#000';
+            // Gusts travel to the right. Curve the trunks from fixed roots, then tilt the crowns.
+            const force = w.wind === 'major' || w.wind >= 2 ? 2 : w.wind || w.windy ? 1 : 0;
+            const bend = [0, 2, 6][force];
+            // Poplar with a forked trunk and staggered sprays of leaves.
+            let s = `<path d="M22 268 Q27 257 ${24 + bend} 238 h4 Q26 259 31 268 Z" fill="${ink}" stroke="none"/>`
+                + `<g transform="translate(${bend} 0) rotate(${[0, 10, 26][force]} 26 240)">`
+                + `<path d="M25 243 Q13 246 13 234 Q5 231 10 219 Q5 211 12 202 Q9 193 16 188 Q14 180 20 176 Q20 166 27 160 Q33 166 32 175 Q39 181 36 191 Q43 195 40 205 Q46 211 42 219 Q49 226 41 233 Q39 246 25 243Z" ${W}/>`
+                + `<path d="M26 244 Q24 228 27 205 M26 231 Q31 227 35 218 M25 222 Q20 219 18 212 M26 213 L32 204" ${thin(1.8)}/>`
+                + (w.snow
+                    ? `<path d="M14 200 Q17 193 23 195 Q27 188 35 192 M12 228 Q18 222 24 227 M29 213 Q35 206 41 211" ${thin(1.6)}/>`
+                    : `<path d="M21 190 l4 -8 M31 197 l3 -5 M15 208 l3 -7 M37 231 l3 -5 M17 234 l-2 -5" ${thin(1.5)}/>`);
+
+            // Leave room in the meadow for visiting animals.
+            s += '</g>';
+            s += yardOccupied ? '<g transform="translate(369 268) scale(.66) translate(-356 -268)">' : '<g>';
+            // Narrow the windward profile so the crown stays inside the right edge.
+            s += `<g transform="translate(${356 + bend} 240) scale(${[1, .83, .65][force]} 1) rotate(${[0, 8, 20][force]}) translate(-356 -240)">`;
+            if (!winter) {
+                s += `<path d="M344 233 Q333 238 330 228 Q320 224 325 214 Q322 203 332 201 Q332 190 344 191 Q348 180 360 184 Q372 178 378 192 Q391 192 389 205 Q399 213 392 223 Q394 233 382 234 Q375 243 364 236 Q353 244 344 233Z" ${W}/>`
+                    + `<path d="M333 208 q2 -6 8 -5 q3 -7 9 -5 M362 196 q7 -4 11 3 M373 213 q4 -6 10 -2 M337 224 q3 4 8 1" ${thin(1.6)}/>`;
+                if (cal === 'spring') {
+                    s += [[335,215],[354,191],[364,204],[381,201],[382,222],[347,208]].map(([x,y]) =>
+                        `<circle cx="${x}" cy="${y}" r="2.5" ${W} ${thin(1.5)}/>`).join('');
+                } else if (cal === 'autumn') {
+                    s += `<path d="M329 243 q7 -1 8 5 q-7 1 -8 -5 M384 245 q-7 -1 -8 5 q7 1 8 -5 M343 258 q4 -5 8 -2 q-4 5 -8 2" ${W} ${thin(1.3)}/>`;
+                }
+            }
+            // Behind the leaves the branches are dark, even at night.
+            s += `<g stroke="${winter ? ink : '#000'}"><path d="M356 246 Q360 228 353 213 M357 239 Q346 232 342 218 M357 233 Q366 230 374 218 M363 229 L365 217" stroke-width="2.4"/>`;
+            if (winter) {
+                s += `<path d="M342 218 Q335 215 331 205 M343 220 L344 206 L339 200 M349 231 Q340 232 330 225 M353 213 Q355 200 349 190 M354 208 Q365 199 365 189 M361 202 L370 198 M374 218 Q383 214 387 204 M375 217 L374 204 M365 217 L362 211 M368 225 Q377 227 385 222" ${thin(1.8)}/>`;
+                if (w.snow) s += `<path d="M332 224 q6 -4 14 2 M372 222 q6 -5 12 -2 M350 195 q6 -5 12 -1" ${W} ${thin(1.5)}/>`;
+            }
+            return s + `</g></g><path d="M348 268 Q358 260 ${355 + bend} 238 h4 Q358 260 366 268 Z" fill="${ink}" stroke="none"/></g>`;
+        }
+
+        function houseTrim(w) {
+            return `<g stroke-width="2">`
+                + `<rect x="241" y="91" width="20" height="5" ${W}/><path d="M245 103 h7 M251 109 h6 M245 115 h6" ${thin(1.4)}/>`
+                + `<path d="M112 169 L200 76 L288 169 H278 L200 86 L122 169 Z" ${W}/>`
+                + `<path d="M182 157 V127 Q182 108 200 94 Q218 108 218 127 V157 Z" ${W}/><rect x="180" y="154" width="40" height="5" ${W}/>`
+                + `<path d="M125 169 H275 V175 H125 Z M143 183 H171 M229 183 H257 M143 219 H171 M229 219 H257" ${W}/>`
+                + `<path d="M175 214 H225 V266 H175 Z" ${W}/><path d="M181 214 V266 M219 214 V266"/>`
+                + `<path d="M168 214 L200 194 L232 214 V218 H168 Z" ${W}/><path d="M181 211 L200 200 L219 211 Z" ${BLK}/>`
+                + (w.snow ? `<path d="M166 213 Q179 198 200 191 Q218 197 234 213 L200 197 Z" ${W}/>` : '')
+                + '</g>';
+        }
+
         function eggArt(egg, w, dir = 1) {
             const tuft = (x, y) => `<path d="M${x - 7} ${y + 1} l2.5 -4.5 l2.5 4.5 M${x + 2} ${y + 1} l2.5 -4 l2.5 4" ${thin(1.2)}/>`;
             switch (egg) {
+                case 'raccoon':
+                case 'raccoonRoof':
+                case 'raccoonBin':
+                case 'raccoonUmbrella': {
+                    const face = `<path d="M-17 0 L-18 -17 Q-17 -21 -9 -15 Q0 -19 9 -15 Q17 -21 18 -17 L17 0 Q0 20 -17 0Z" ${W}/>`
+                        + `<path d="M-17 -4 Q-10 -15 0 -7 Q10 -15 17 -4 L10 3 Q0 -4 -10 3Z" ${BLK}/>`
+                        + `<circle cx="-8" cy="-5" r="2" ${W} stroke="none"/><circle cx="8" cy="-5" r="2" ${W} stroke="none"/><ellipse cy="3" rx="3" ry="2" ${BLK}/>`;
+                    const paws = `<rect x="-16" y="8" width="11" height="8" rx="4" ${W}/><rect x="5" y="8" width="11" height="8" rx="4" ${W}/>`;
+                    const curve = 'M14 10 C36 11 24 39 46 32';
+                    const tail = (w.night ? `<path d="${curve}" stroke="#fff" stroke-width="19"/>` : '')
+                        + `<path d="${curve}" stroke-width="16"/>`
+                        + `<path d="${curve}" stroke="#fff" stroke-width="12" stroke-linecap="butt" stroke-dasharray="7 7"/>`;
+                    if (egg === 'raccoon') return `<g transform="translate(200 142)" stroke-width="2">${face}${paws}</g>`;
+                    if (egg === 'raccoonBin') {
+                        // Lid knocked askew, paws over the rim.
+                        return `<g transform="translate(29 306) scale(.9)" stroke-width="2.4">`
+                            + `<path d="M-18 13 H18 L14 56 H-14 Z" ${W}/><path d="M-9 22 L-7 49 M0 22 V49 M9 22 L7 49" ${thin(1.6)}/>`
+                            + `<rect x="-21" y="10" width="42" height="6" rx="2" ${W}/>`
+                            + `<g transform="rotate(-10)">${face}<path d="M-6 -24 V-29 H6 V-24"/><path d="M-22 -17 Q-15 -29 15 -23 L22 -17 Z" ${W}/></g>${paws}</g>`;
+                    }
+                    if (egg === 'raccoonRoof') {
+                        // Scrambling up the left slope, tail hanging down over the eaves.
+                        return `<g transform="translate(151 110)" stroke-width="2">`
+                            + `<g transform="translate(-6 11) scale(-1 1)">${tail}</g>`
+                            + `<path d="M-29 37 Q-41 0 -8 -9 L8 3 Z" ${W}/><ellipse cx="-23" cy="32" rx="7" ry="5" ${W}/>`
+                            + `<g transform="rotate(-12)">${face}</g><g transform="rotate(-46)">${paws}</g></g>`;
+                    }
+                    // Hitching a ride on the umbrella with a leaf for a rain hat.
+                    return `<g transform="translate(270 101) rotate(13)" stroke-width="2.2">${tail}`
+                        + `<ellipse cy="8" rx="18" ry="11" ${W}/>${face}${paws}`
+                        + `<path d="M-22 -14 Q-8 -35 18 -17 Q0 -11 -22 -14 Z" ${W}/><path d="M-9 -17 Q12 -19 23 -15" ${thin(1.5)}/></g>`;
+                }
+                case 'fireflies':
+                    return [[19,290],[54,314],[42,346],[185,303],[215,282],[358,314],[378,290],[379,352]].map(([x,y]) =>
+                        `<g transform="translate(${x} ${y})" stroke-width="1.6"><circle r="10" ${W} stroke="none"/><path d="M0 -2 Q-10 -7 -5 -9 Q-2 -10 0 -2 Q3 -11 6 -8 Q9 -5 0 -2 M-6 1 h-3 M6 1 h3 M-4 6 l-2 2 M4 6 l2 2"/><circle cy="1" r="3" ${W}/></g>`
+                    ).join('');
                 case 'owl':
                     // Great horned owl perched squarely on the farmhouse gable peak
                     return `<g transform="translate(200 76)">`
@@ -1565,7 +1626,7 @@
             return `<path d="${burst(150, 40, 22)} ${burst(320, 90, 18)} ${burst(250, 26, 14)}" stroke="#fff" stroke-width="2"/>`;
         }
 
-        window.FunWeather.addExtras({ castle, alamo, eggArt, usFlag, bat, heart, easterEggs, groundhog, turkey, fireworks });
+        window.FunWeather.addExtras({ castle, alamo, trees, houseTrim, eggArt, usFlag, bat, heart, easterEggs, groundhog, turkey, fireworks });
     })();
 </script>
 
