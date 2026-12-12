@@ -75,10 +75,11 @@ const specs = args.map(a => {
 });
 
 if (wantEggs) {
-    const nightOnly = new Set(['owl', 'shootingStar', 'ufo', 'armadillo']);
+    const nightOnly = new Set(['owl', 'shootingStar', 'ufo', 'armadillo', 'fireflies']);
     for (const egg of FW.EGG_NAMES) {
         const o = { egg, night: nightOnly.has(egg) };
         if (egg === 'rainbow') o.period = { shortForecast: 'Showers Likely', probabilityOfPrecipitation: { value: 70 } };
+        if (egg === 'raccoonUmbrella') o.period = { shortForecast: 'Rain', probabilityOfPrecipitation: { value: 90 } };
         if (egg === 'snowman') o.period = { temperature: 28, shortForecast: 'Snow' };
         if (egg === 'kite') o.period = { shortForecast: 'Sunny and Breezy', windSpeed: '20 mph' };
         specs.push([egg, o]);
