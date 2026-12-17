@@ -71,6 +71,8 @@
 
         // opts.night: real day/night from sunrise/sunset at render time; defaults to the NWS period's isDaytime,
         // whose 6am/6pm boundaries can be hours off from the actual sky.
+        // opts.nowTemp: observed temperature (F). Clothing follows it when present, so the outfit matches the
+        // displayed temperature instead of tonight's low (reached near dawn) or today's high.
         function analyze(p, opts = {}) {
             const short = String(p.shortForecast || '').toLowerCase();
             const detail = String(p.detailedForecast || '').toLowerCase();
@@ -107,14 +109,15 @@
                     : null;
             const windy = !!wind;
             const sunVisible = !night && ['clear', 'mostly', 'partly'].includes(sky) && !fog;
-            const tier = !isFinite(temp) ? 'tee' : temp >= TANK_AT ? 'tank' : temp >= TEE_AT ? 'tee' : temp >= LONG_AT ? 'long' : 'coat';
+            const feel = Number.isFinite(opts.nowTemp) ? Math.round(opts.nowTemp) : temp;
+            const tier = !isFinite(feel) ? 'tee' : feel >= TANK_AT ? 'tank' : feel >= TEE_AT ? 'tee' : feel >= LONG_AT ? 'long' : 'coat';
 
             return {
                 start: p.startTime ? new Date(p.startTime) : null,
                 end: p.endTime ? new Date(p.endTime) : null,
                 temp, pop, mph, gust, night, sky, fog, wind, windy, thunder, rain, snow, tier,
-                cold: tier === 'coat' || (Number.isFinite(opts.nowTemp) && Math.round(opts.nowTemp) < LONG_AT),
-                scarf: isFinite(temp) && temp < SCARF_BELOW,
+                cold: tier === 'coat',
+                scarf: isFinite(feel) && feel < SCARF_BELOW,
                 sunglasses: sunVisible,
                 sunVisible,
                 umbrella: rain,
@@ -2237,7 +2240,8 @@
 
         // Current temperature in F from the observation (NaN if missing)
         function nowTempF(current) {
-            const t = current?.temperature, v = asNumber(t?.value ?? t);
+            const t = current?.temperature, v = asNumber(t?.value !== undefined ? t.value : t);
+            if (!Number.isFinite(v)) return NaN;
             return /degC/i.test(t?.unitCode || '') ? v * 9 / 5 + 32 : v;
         }
 
